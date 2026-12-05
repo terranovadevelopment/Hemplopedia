@@ -30,3 +30,38 @@ The website is free to share; the original book's rights remain with its author.
 
 ## Version 1.1 - GitHub upload package
 All site files are at the ZIP root. Upload the contents of this ZIP (including the `data` directory) to the repository root. `data/catalog.json` and `data/categories.json` are required for search and browsing.
+
+## Contact form on the Windows server
+
+The contact page submits to `/api/contact` on the same site. Static-only hosting
+can display the page but requires a separate route to handle submissions.
+
+1. Put `server/contact.py` outside the IIS public web root, for example at
+   `E:\Services\Email\hemplopedia-contact.py`. Publish `contact.html`,
+   `contact.js`, and the updated homepage and stylesheet to the Hemplopedia site.
+2. From the PowerShell session that has `EMAIL_KEY_HEMPLOPEDIA`, set the exact
+   public site origin (scheme and hostname, no trailing slash) and the fixed
+   recipient authorized in the Email service. For the pilot, use the Gmail
+   address already verified through port 8100.
+
+   ```powershell
+   $env:HEMPLOPEDIA_CONTACT_ORIGIN = 'https://hemplopedia.truth-party.com'
+   $env:HEMPLOPEDIA_CONTACT_TO = 'YOUR-VERIFIED-RECIPIENT'
+   py -3 E:\Services\Email\hemplopedia-contact.py
+   ```
+
+3. On the Hemplopedia IIS site only, configure an IIS URL Rewrite inbound rule
+   with **Match URL** `^api/contact$` and **Rewrite URL**
+   `http://127.0.0.1:8110/api/contact`. Enable Application Request Routing
+   proxying if needed. Set the proxy timeout above the handler's 70-second
+   upstream timeout. Preserve the incoming Origin header. The public route
+   forwards contact submissions only. The Email API on port 8100 stays local.
+4. Using the public contact page, submit one message. Check the inbox and
+   verify that Reply uses the address entered on the form. After the pilot,
+   run the contact handler under its own startup task with the same server-side
+   settings. The existing Email Service 8100 task continues handling SMTP.
+
+The form sends to the configured recipient, uses the visitor's email for
+Reply-To, ignores honeypot submissions, and allows up to five send attempts per
+minute across all visitors. Add an edge rate limit for the contact route if
+public traffic warrants it.
